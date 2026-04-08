@@ -9,8 +9,6 @@ npm install
 npm run storybook
 ```
 
-Opens at **http://localhost:6006** (or 6007 if 6006 is taken).
-
 ## Variants
 
 | Variant | File | Animation |
