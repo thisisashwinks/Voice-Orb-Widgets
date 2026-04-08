@@ -5,7 +5,7 @@ import VoiceOrbLottie, { type OrbState } from '../src/components/VoiceOrbLottie.
 const ORB_STATES: OrbState[] = ['idle', 'connecting', 'listening', 'speaking', 'processing', 'success']
 
 const meta: Meta<typeof VoiceOrbLottie> = {
-  title: 'Voice Orb / Lottie Variant / VoiceOrbLottie',
+  title: 'Voice Orb / Variants / 01 · Purple Circle',
   component: VoiceOrbLottie,
   tags: ['autodocs'],
   parameters: {
@@ -106,7 +106,7 @@ export const AllStates: Story = {
     components: { VoiceOrbLottie },
     setup() { return { states: ORB_STATES } },
     template: `
-      <div style="display:flex;flex-wrap:wrap;gap:40px;justify-content:center;padding:32px;background:#0d0a1a;border-radius:16px;">
+      <div style="display:flex;flex-wrap:wrap;gap:40px;justify-content:center;padding:32px;">
         <div
           v-for="state in states"
           :key="state"
@@ -161,7 +161,7 @@ export const Interactive: Story = {
       return { currentState, advance }
     },
     template: `
-      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;padding:32px;background:#0d0a1a;border-radius:16px;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;padding:32px;">
         <p style="margin:0;font-size:12px;font-weight:600;color:#7c5cbf;text-transform:uppercase;letter-spacing:0.08em;">
           Click the orb to start
         </p>

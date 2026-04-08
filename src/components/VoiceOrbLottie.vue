@@ -1,50 +1,63 @@
 <template>
   <div
-    :class="['voice-orb-lottie', `is-${computedClass}`, { 'voice-orb-lottie--hide-active-hint': statusPill === 'idle-only' }]"
-    @keydown.enter="handleInteraction"
-    @keydown.space.prevent="handleInteraction"
-    :aria-label="`Voice AI – ${stateLabel}`"
+    :class="[
+      'voice-orb-lottie',
+      `is-${visualState}`,
+      { 'voice-orb-lottie--hide-active-hint': statusPill === 'idle-only' },
+    ]"
   >
-    <!-- Orb stage: click target -->
     <div
+      ref="orbStage"
       class="orb-stage"
       role="button"
       tabindex="0"
       @click="handleInteraction"
       @mousemove="onMouseMove"
       @mouseleave="onMouseLeave"
+      @blur="onMouseLeave"
+      @keydown.enter="handleInteraction"
+      @keydown.space.prevent="handleInteraction"
+      :aria-label="`Voice AI demo – ${statusText}`"
     >
-      <!-- Try Me badge (idle only, before first interaction) -->
-      <div v-if="tryMeBadge !== false" :class="['try-me-badge', { 'is-hidden': computedClass !== 'idle' || hasInteracted }]">
+      <!-- Try Me badge -->
+      <div
+        v-if="tryMeBadge !== false"
+        class="try-me-badge"
+        :class="{ 'is-hidden': visualState !== 'idle' || hasInteracted }"
+      >
         <svg class="try-me-icon" width="12" height="12" viewBox="0 0 24 24" fill="none">
           <path d="M12 2l2.09 6.26L20.18 9l-5.09 3.74L16.18 19 12 15.27 7.82 19l1.09-6.26L3.82 9l6.09-.74L12 2z" fill="currentColor" />
         </svg>
         <span class="try-me-text">{{ badgeLabel }}</span>
       </div>
 
-      <!-- Shadow -->
+      <!-- Colored shadow -->
       <div class="orb-shadow" />
 
-      <!-- Rings (3 staggered) -->
+      <!-- Ripple rings -->
       <span v-for="i in 3" :key="`ring-${i}`" class="orb-ring" :style="{ animationDelay: `${(i - 1) * 0.6}s` }" />
 
-      <!-- Glow -->
+      <!-- Ambient glow halo -->
       <div class="orb-glow" />
 
-      <!-- Lottie container -->
-      <div ref="lottieContainer" class="orb-lottie" />
+      <!-- Lottie animation container (mirrors .orb-canvas position/size) -->
+      <div
+        ref="lottieContainer"
+        class="orb-lottie"
+        :style="{ transform: lottieTransform }"
+      />
 
-      <!-- Overlay: listen pulses, speaking bars, success icon -->
+      <!-- Overlay: pulses, bars, success icon (identical to original) -->
       <div class="orb-overlay">
         <div class="orb-listen-pulses">
           <span v-for="i in 4" :key="`pulse-${i}`" class="orb-listen-ring" :style="{ animationDelay: `${(i - 1) * 0.5}s` }" />
         </div>
         <div class="orb-bars">
           <span
-            v-for="(bar, idx) in BARS"
-            :key="`bar-${idx}`"
+            v-for="(b, i) in BARS"
+            :key="`bar-${i}`"
             class="orb-bar"
-            :style="{ '--bar-max': bar.max, '--bar-dur': bar.dur, animationDelay: bar.delay }"
+            :style="{ '--bar-max': b.max, '--bar-dur': b.dur, animationDelay: b.delay }"
           />
         </div>
         <div class="orb-success-icon">
@@ -54,16 +67,16 @@
         </div>
       </div>
 
-      <!-- Hover zone (end call detection) -->
+      <!-- Hover zone -->
       <div
         class="orb-hover-zone"
-        @mouseenter="isHovered = true"
-        @focusin="isHovered = true"
-        @mouseleave="isHovered = false"
-        @focusout="isHovered = false"
+        @mouseenter="isOrbStageHovered = true"
+        @focusin="isOrbStageHovered = true"
+        @mouseleave="isOrbStageHovered = false"
+        @focusout="isOrbStageHovered = false"
       />
 
-      <!-- Center icon: mic (idle) / waveform (active) -->
+      <!-- Center icon: mic ↔ waveform -->
       <div v-if="showCenterIcon" class="orb-icon">
         <svg class="orb-icon__mic" width="40" height="40" viewBox="0 0 24 24" fill="none">
           <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
@@ -74,33 +87,52 @@
           <path d="M12 6v12M8 9v6M16 9v6M4 11v2M20 11v2" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
         </svg>
       </div>
-    </div>
 
-    <!-- Status pill / hint text -->
-    <p
-      v-if="statusPill !== 'hidden'"
-      :class="['orb-hint-inner', `hint--${computedClass}`, { 'hint-visible': hintVisible, 'orb-hint-postcall': !!postCallMsg }]"
-    >
-      <template v-if="postCallMsg">
-        <span class="hint-line hint-line-1">{{ postCallThankYou }}</span>
-        <span v-if="postCallName" class="hint-line hint-line-2">{{ postCallName }}</span>
-      </template>
-      <template v-else>
-        <template v-for="(word, idx) in hintWords" :key="`hint-${hintKey}-${idx}`">
-          <em class="hint-word" :style="{ '--word-delay': `${idx * 0.06}s` }">{{ word }}</em>{{ idx < hintWords.length - 1 ? ' ' : '' }}
+      <!-- Hint pill (same position/style as original, inside stage) -->
+      <p
+        v-if="statusPill !== 'hidden'"
+        class="orb-hint-inner"
+        :class="[`hint--${visualState}`, { 'hint-visible': hintVisible }, { 'orb-hint-postcall': !!postCallGreeting }]"
+      >
+        <template v-if="postCallGreeting">
+          <span class="hint-line hint-line-1">{{ postCallLine1 }}</span>
+          <span v-if="postCallLine2" class="hint-line hint-line-2">{{ postCallLine2 }}</span>
         </template>
-      </template>
-    </p>
+        <template v-else>
+          <template v-for="(word, i) in hintWords" :key="`hint-${hintAnimationKey}-${i}`">
+            <em class="hint-word" :style="{ '--word-delay': `${i * 0.06}s` }">{{ word }}</em>{{ i < hintWords.length - 1 ? ' ' : '' }}
+          </template>
+        </template>
+      </p>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import lottie, { type AnimationItem } from 'lottie-web'
 import animationData from '../assets/voice-orb.json'
 
 export type OrbState = 'idle' | 'connecting' | 'listening' | 'speaking' | 'processing' | 'success'
 export type StatusPillVisibility = 'always' | 'idle-only' | 'hidden'
+
+// ── Inline strings (mirrors useLocalisation) ────────────────────────────────
+const t = (key: string) => ({
+  'voiceOrb.idle':                  'Tap to speak',
+  'voiceOrb.connecting':            'Connecting…',
+  'voiceOrb.listening':             'Listening…',
+  'voiceOrb.speaking':              'Speaking…',
+  'voiceOrb.processing':            'Processing…',
+  'voiceOrb.success':               'Done!',
+  'voiceOrb.badgeDefault':          'Try me',
+  'voiceOrb.badgeWithName':         'Try {name}',
+  'voiceOrb.hiFrom':                'Hi from {name}',
+  'voiceOrb.hiFromYourAi':          'Hi from your AI',
+  'voiceOrb.endCall':               'End call',
+  'voiceOrb.thanksForCalling':      'Thanks for calling',
+  'voiceOrb.thanksForCallingPlain': 'Thanks for calling',
+  'voiceOrb.thanksForCallingName':  'Thanks for calling, {name}',
+} as Record<string, string>)[key] ?? key
 
 const props = withDefaults(defineProps<{
   agentName?: string
@@ -111,18 +143,13 @@ const props = withDefaults(defineProps<{
   showCenterIcon?: boolean
   showAgentName?: boolean
 }>(), {
-  agentName: '',
-  businessName: '',
-  state: 'idle',
-  tryMeBadge: true,
-  statusPill: 'always',
-  showCenterIcon: true,
-  showAgentName: true,
+  agentName: '', businessName: '', state: 'idle',
+  tryMeBadge: true, statusPill: 'always', showCenterIcon: true, showAgentName: true,
 })
 
 const emit = defineEmits<{ interaction: [] }>()
 
-// ─── Bar config (symmetric arc, same as original) ────────────────────────────
+// ── Bar config (symmetric arc — identical to original) ───────────────────────
 const BARS = [
   { max: '14px', dur: '0.8s',  delay: '0s'    },
   { max: '24px', dur: '0.7s',  delay: '0.1s'  },
@@ -135,163 +162,189 @@ const BARS = [
   { max: '14px', dur: '0.78s', delay: '0.04s' },
 ]
 
-// ─── Per-state Lottie playback speed ─────────────────────────────────────────
+// ── Lottie speed per state ───────────────────────────────────────────────────
+// mirrors the original's rotSpeed philosophy: slow=calm, fast=active
 const STATE_SPEED: Record<OrbState, number> = {
-  idle:       0.5,
-  connecting: 2.5,
-  listening:  0.8,
-  speaking:   1.8,
-  processing: 3.0,
+  idle:       0.45,
+  connecting: 1.1,
+  listening:  0.65,
+  speaking:   0.9,
+  processing: 1.4,
   success:    0.3,
 }
 
-// ─── Computed state (processing → connecting for CSS) ────────────────────────
-const computedClass = computed<string>(() => {
+// ── Visual state (same mapping as original) ──────────────────────────────────
+const visualState = computed<string>(() => {
   const s = props.state
   if (s === 'connecting' || s === 'processing') return 'connecting'
   if (s === 'success') return 'success'
   return s
 })
 
-const isActiveState = computed(() =>
+const isActiveCallState = computed(() =>
   props.state === 'listening' || props.state === 'speaking' || props.state === 'connecting'
 )
 
-// ─── Hint text ────────────────────────────────────────────────────────────────
-const displayName = computed(() => (props.agentName || props.businessName || '').trim())
+// ── Text / hints (identical logic to original) ───────────────────────────────
+const effectiveAgentName = computed(() => (props.agentName || props.businessName || '').trim())
 
-const idleHints = computed(() => {
-  const name = props.showAgentName ? displayName.value : ''
-  const hi = name ? `Hi from ${name}` : 'Hi from your AI'
-  return ['Tap to speak', hi]
-})
-
-const stateLabel = computed(() => ({
-  idle:       'Tap to speak',
-  connecting: 'Connecting…',
-  listening:  'Listening…',
-  speaking:   'Speaking…',
-  processing: 'Processing…',
-  success:    'Done!',
+const statusText = computed(() => ({
+  idle: t('voiceOrb.idle'), connecting: t('voiceOrb.connecting'),
+  listening: t('voiceOrb.listening'), speaking: t('voiceOrb.speaking'),
+  processing: t('voiceOrb.processing'), success: t('voiceOrb.success'),
 } as Record<OrbState, string>)[props.state])
 
-const hintKey   = ref(0)
-const idleIndex = ref(0)
-const postCallMsg  = ref('')
-const postCallThankYou = computed(() =>
-  displayName.value && props.showAgentName ? `Thanks for calling` : `Thanks for calling`
-)
-const postCallName = computed(() =>
-  postCallMsg.value && displayName.value && props.showAgentName ? displayName.value : ''
-)
-
-const currentHint = computed(() => {
-  if (postCallMsg.value) return postCallMsg.value
-  if (props.state === 'idle') return idleHints.value[idleIndex.value]
-  return stateLabel.value
-})
-
-const hintWords = computed(() => currentHint.value.split(/\s+/).filter(Boolean))
-
-// ─── Badge label ──────────────────────────────────────────────────────────────
 const badgeLabel = computed(() => {
   if (typeof props.tryMeBadge === 'string') return props.tryMeBadge
-  if (!props.showAgentName) return 'Try me'
-  const name = displayName.value
-  if (!name) return 'Try me'
-  const short = name.length > 25 ? name.split(/[\s,]+/)[0] : name
-  return `Try ${short}`
+  if (!props.showAgentName) return t('voiceOrb.badgeDefault')
+  const name = effectiveAgentName.value
+  if (!name) return t('voiceOrb.badgeDefault')
+  const display = name.length > 25 ? name.split(/[\s,]+/)[0] : name
+  return t('voiceOrb.badgeWithName').replace('{name}', display)
 })
 
-// ─── Interaction state ────────────────────────────────────────────────────────
-const hasInteracted = ref(false)
-const isHovered     = ref(false)
-const hintVisible   = ref(false)
+const postCallGreeting = ref('')
+let postCallTimeout: ReturnType<typeof setTimeout> | null = null
 
-const isEndCallVisible = computed(() => isActiveState.value && isHovered.value)
+const idleHintIndex = ref(0)
+const idleHintLines = computed(() => {
+  const name = props.showAgentName ? effectiveAgentName.value : ''
+  const secondLine = name ? t('voiceOrb.hiFrom').replace('{name}', name) : t('voiceOrb.hiFromYourAi')
+  return [t('voiceOrb.idle'), secondLine]
+})
+
+const isOrbStageHovered = ref(false)
+const isShowingEndCallHint = computed(() => isActiveCallState.value && isOrbStageHovered.value)
+
+const hintBase = computed(() => {
+  if (postCallGreeting.value)     return postCallGreeting.value
+  if (isShowingEndCallHint.value) return t('voiceOrb.endCall')
+  if (props.state === 'idle')       return idleHintLines.value[idleHintIndex.value]
+  if (props.state === 'connecting') return t('voiceOrb.connecting')
+  if (props.state === 'listening')  return t('voiceOrb.listening')
+  if (props.state === 'processing') return t('voiceOrb.processing')
+  if (props.state === 'success')    return t('voiceOrb.success')
+  return t('voiceOrb.speaking')
+})
+
+const hintWords    = computed(() => hintBase.value.split(/\s+/).filter(Boolean))
+const postCallLine1 = computed(() =>
+  postCallGreeting.value
+    ? props.showAgentName && effectiveAgentName.value ? t('voiceOrb.thanksForCalling') : t('voiceOrb.thanksForCallingPlain')
+    : ''
+)
+const postCallLine2 = computed(() =>
+  postCallGreeting.value && props.showAgentName && effectiveAgentName.value ? effectiveAgentName.value : ''
+)
+
+const hintAnimationKey = ref(0)
+const hintVisible      = ref(false)
+const hasInteracted    = ref(false)
+
+let hintVisibilityTimeout: ReturnType<typeof setTimeout> | null = null
+let idleHintInterval:      ReturnType<typeof setInterval> | null = null
+
+function showPostCallGreeting() {
+  if (postCallTimeout) { clearTimeout(postCallTimeout); postCallTimeout = null }
+  const name = props.showAgentName ? effectiveAgentName.value : ''
+  postCallGreeting.value = name
+    ? t('voiceOrb.thanksForCallingName').replace('{name}', name)
+    : t('voiceOrb.thanksForCallingPlain')
+  hintAnimationKey.value += 1
+  postCallTimeout = setTimeout(() => { postCallTimeout = null; postCallGreeting.value = '' }, 4000)
+}
 
 function handleInteraction() {
   hasInteracted.value = true
-  postCallMsg.value = ''
+  postCallGreeting.value = ''
   emit('interaction')
 }
 
-// Show "Thanks for calling" when transitioning speaking → idle
-watch(() => props.state, (next, prev) => {
-  hintKey.value++
-  if (next === 'idle' && prev === 'speaking') {
-    const name = displayName.value
-    postCallMsg.value = name && props.showAgentName
-      ? `Thanks for calling ${name}`
-      : 'Thanks for calling'
-    setTimeout(() => { postCallMsg.value = '' }, 4000)
-  }
-})
-
-// Cycle idle hint every 7s
-let idleCycle: ReturnType<typeof setInterval> | null = null
-function startIdleCycle() {
-  idleCycle = setInterval(() => {
-    if (props.state === 'idle' && !postCallMsg.value) {
-      idleIndex.value = (idleIndex.value + 1) % idleHints.value.length
-      hintKey.value++
-    }
-  }, 7000)
-}
-
-// ─── Mouse parallax ──────────────────────────────────────────────────────────
+// ── Mouse parallax (mirrors original's mouseNDC → dot displacement) ──────────
+// Here we translate the Lottie container rather than displacing GLSL vertices.
+const orbStage       = ref<HTMLDivElement | null>(null)
 const lottieContainer = ref<HTMLDivElement | null>(null)
-const mouseX = ref(0)
-const mouseY = ref(0)
+const mouseX         = ref(0)
+const mouseY         = ref(0)
+let   mouseRaf       = 0
+let   targetMX       = 0
+let   targetMY       = 0
+const isHovering     = ref(false)
+
+function lerp(a: number, b: number, t: number) { return a + (b - a) * t }
+
+function tickMouse() {
+  mouseX.value = parseFloat(lerp(mouseX.value, targetMX, 0.1).toFixed(2))
+  mouseY.value = parseFloat(lerp(mouseY.value, targetMY, 0.1).toFixed(2))
+  mouseRaf = requestAnimationFrame(tickMouse)
+}
 
 function onMouseMove(e: MouseEvent) {
-  if (!lottieContainer.value) return
-  const rect = lottieContainer.value.getBoundingClientRect()
-  mouseX.value = ((e.clientX - rect.left) / rect.width - 0.5) * 12
-  mouseY.value = ((e.clientY - rect.top)  / rect.height - 0.5) * 12
-}
-function onMouseLeave() {
-  mouseX.value = 0
-  mouseY.value = 0
-  isHovered.value = false
+  const stage = orbStage.value
+  if (!stage) return
+  const rect = stage.getBoundingClientRect()
+  targetMX = ((e.clientX - rect.left) / rect.width  - 0.5) * 18
+  targetMY = ((e.clientY - rect.top)  / rect.height - 0.5) * 18
+  isHovering.value = true
 }
 
-// ─── Lottie setup ─────────────────────────────────────────────────────────────
+function onMouseLeave() {
+  targetMX = 0
+  targetMY = 0
+  isHovering.value = false
+  isOrbStageHovered.value = false
+}
+
+// The full CSS transform for the Lottie element.
+// Mirrors the original: base centre-positioning + parallax offset + hover scale.
+const lottieTransform = computed(() => {
+  const scale = isHovering.value ? 1.07 : 1
+  return `translate(calc(-50% + ${mouseX.value}px), calc(-50% + ${mouseY.value}px)) scale(${scale})`
+})
+
+// ── Lottie setup ─────────────────────────────────────────────────────────────
 let anim: AnimationItem | null = null
 
 onMounted(() => {
   if (!lottieContainer.value) return
 
   anim = lottie.loadAnimation({
-    container: lottieContainer.value,
-    renderer:  'svg',
-    loop:      true,
-    autoplay:  true,
+    container:     lottieContainer.value,
+    renderer:      'svg',
+    loop:          true,
+    autoplay:      true,
     animationData,
   })
   anim.setSpeed(STATE_SPEED[props.state])
 
-  // Reveal hint pill after 4s
-  setTimeout(() => { hintVisible.value = true }, 4000)
-  startIdleCycle()
+  hintVisibilityTimeout = setTimeout(() => { hintVisibilityTimeout = null; hintVisible.value = true }, 4000)
+  idleHintInterval = setInterval(() => {
+    if (props.state === 'idle' && !postCallGreeting.value) {
+      idleHintIndex.value = (idleHintIndex.value + 1) % idleHintLines.value.length
+      hintAnimationKey.value += 1
+    }
+  }, 7000)
+
+  mouseRaf = requestAnimationFrame(tickMouse)
 })
 
-onUnmounted(() => {
-  anim?.destroy()
-  anim = null
-  if (idleCycle) clearInterval(idleCycle)
+onBeforeUnmount(() => {
+  anim?.destroy(); anim = null
+  if (postCallTimeout)      { clearTimeout(postCallTimeout);       postCallTimeout = null }
+  if (hintVisibilityTimeout){ clearTimeout(hintVisibilityTimeout); hintVisibilityTimeout = null }
+  if (idleHintInterval)     { clearInterval(idleHintInterval);     idleHintInterval = null }
+  if (mouseRaf)             { cancelAnimationFrame(mouseRaf);      mouseRaf = 0 }
 })
 
-// Update Lottie speed when state changes
-watch(() => props.state, (s) => {
+// Update Lottie when state changes
+watch(() => props.state, (s, prev) => {
+  hintAnimationKey.value += 1
+  if (s === 'idle' && prev === 'speaking') showPostCallGreeting()
   anim?.setSpeed(STATE_SPEED[s])
-  // Success: play once then pause on last frame
   if (s === 'success') {
     anim?.setLoop(false)
     anim?.play()
-    anim?.addEventListener('complete', () => {
-      anim?.goToAndStop(anim.totalFrames - 1, true)
-    })
+    anim?.addEventListener('complete', () => anim?.goToAndStop(anim.totalFrames - 1, true))
   } else {
     anim?.setLoop(true)
     anim?.play()
@@ -300,150 +353,286 @@ watch(() => props.state, (s) => {
 </script>
 
 <style scoped>
-/* ── Root ──────────────────────────────────────────────────────────────────── */
+/* ── Root ────────────────────────────────────────────────────────────────────*/
 .voice-orb-lottie {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
-  width: 220px;
+  gap: 24px;
+  padding: 0 0 40px;
   user-select: none;
+  flex-shrink: 0;
+  position: relative;
+  font-family: var(--hr-font-family-base, "Inter var", sans-serif);
 }
 
-/* ── Orb stage ─────────────────────────────────────────────────────────────── */
+/* ── Stage (same size as original) ──────────────────────────────────────────*/
 .orb-stage {
   position: relative;
-  width: 200px;
-  height: 200px;
+  width: 460px;
+  height: 460px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
   outline: none;
 }
 
-/* ── Try Me badge ──────────────────────────────────────────────────────────── */
-.try-me-badge {
-  position: absolute;
-  top: -8px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  background: rgba(123, 87, 249, 0.18);
-  border: 1px solid rgba(123, 87, 249, 0.35);
-  border-radius: 20px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #c4b0ff;
-  white-space: nowrap;
-  z-index: 10;
-  transition: opacity 0.4s ease, transform 0.4s ease;
-  backdrop-filter: blur(4px);
-}
-.try-me-badge.is-hidden {
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(-50%) translateY(-4px);
-}
-.try-me-icon {
-  color: #c4b0ff;
-  flex-shrink: 0;
-}
-
-/* ── Shadow ────────────────────────────────────────────────────────────────── */
-.orb-shadow {
-  position: absolute;
-  bottom: -16px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 120px;
-  height: 24px;
-  background: radial-gradient(ellipse, rgba(88, 28, 220, 0.35) 0%, transparent 70%);
-  filter: blur(6px);
-  transition: width 0.4s ease, opacity 0.4s ease;
-  z-index: 0;
-}
-.is-speaking .orb-shadow,
-.is-listening .orb-shadow { width: 140px; }
-.is-success .orb-shadow   { opacity: 0.5; }
-
-/* ── Rings ─────────────────────────────────────────────────────────────────── */
-.orb-ring {
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(149, 101, 255, 0.22);
-  animation: orbRingPulse 2.4s ease-in-out infinite;
-  opacity: 0;
-  pointer-events: none;
-}
-.is-connecting .orb-ring,
-.is-listening  .orb-ring,
-.is-speaking   .orb-ring {
-  border-color: rgba(149, 101, 255, 0.35);
-  animation-duration: 1.4s;
-}
-.is-success .orb-ring { animation: none; opacity: 0; }
-
-@keyframes orbRingPulse {
-  0%   { transform: scale(1);    opacity: 0; }
-  30%  { opacity: 0.7; }
-  100% { transform: scale(1.55); opacity: 0; }
-}
-
-/* ── Glow ──────────────────────────────────────────────────────────────────── */
-.orb-glow {
-  position: absolute;
-  inset: 10px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(149, 101, 255, 0.18) 0%, transparent 70%);
-  transition: opacity 0.6s ease;
-  pointer-events: none;
-}
-.is-connecting .orb-glow { opacity: 1.5; }
-.is-speaking   .orb-glow { opacity: 1.8; background: radial-gradient(circle, rgba(149, 101, 255, 0.28) 0%, transparent 70%); }
-.is-success    .orb-glow { opacity: 2.5; background: radial-gradient(circle, rgba(149, 101, 255, 0.45) 0%, transparent 70%); }
-
-/* ── Lottie container ──────────────────────────────────────────────────────── */
+/* ── Lottie element (mirrors .orb-canvas from original) ─────────────────────*/
 .orb-lottie {
   position: absolute;
-  inset: 0;
+  left: 50%;
+  top: 50%;
+  width: 370px;
+  height: 370px;
   border-radius: 50%;
   overflow: hidden;
-  transition: filter 0.5s ease, transform 0.15s ease;
+  z-index: 2;
+  pointer-events: none;
+  /* transform set via :style binding for parallax + hover scale */
+  transition: filter 0.45s ease, transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
+
 .orb-lottie :deep(svg) {
   width: 100% !important;
   height: 100% !important;
 }
 
-/* State-specific filters */
-.is-idle       .orb-lottie { filter: brightness(0.7) saturate(0.85); }
-.is-connecting .orb-lottie { filter: brightness(1.3) saturate(1.5) hue-rotate(8deg); }
-.is-listening  .orb-lottie { filter: brightness(1.1) saturate(1.3) hue-rotate(-6deg); }
-.is-speaking   .orb-lottie { filter: brightness(1.25) saturate(1.6) hue-rotate(15deg); }
-.is-success    .orb-lottie { filter: brightness(1.5) saturate(0.7) hue-rotate(-12deg); }
+/* State-specific filters — calibrated to keep the orb clearly purple in every state */
+.is-idle       .orb-lottie { filter: brightness(0.92) saturate(1.15); }
+.is-connecting .orb-lottie { filter: brightness(1.25) saturate(1.50) hue-rotate(8deg); }
+.is-listening  .orb-lottie { filter: brightness(1.10) saturate(1.30) hue-rotate(-5deg); }
+.is-speaking   .orb-lottie { filter: brightness(1.20) saturate(1.55) hue-rotate(15deg); }
+.is-success    .orb-lottie { filter: brightness(1.20) saturate(1.25) hue-rotate(-8deg); }
 
-/* ── Overlay ───────────────────────────────────────────────────────────────── */
-.orb-overlay {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  pointer-events: none;
-  overflow: hidden;
+/* Hover brightness boost (original: brightness(1.25) drop-shadow on canvas hover) */
+.is-idle .orb-stage:hover .orb-lottie {
+  filter: brightness(1.22) saturate(1.1) drop-shadow(0 0 40px rgba(122, 90, 248, 0.35));
+}
+.orb-stage:active .orb-lottie {
+  transform: translate(calc(-50% + 0px), calc(-50% + 0px)) scale(0.97) !important;
+  filter: brightness(0.95) !important;
+  transition: transform 0.08s ease, filter 0.08s ease !important;
+}
+/* Active states: tighter press feedback */
+.is-listening .orb-stage:active .orb-lottie,
+.is-speaking  .orb-stage:active .orb-lottie {
+  transform: translate(calc(-50% + 0px), calc(-50% + 0px)) scale(0.95) !important;
+  transition: transform 0.08s ease !important;
 }
 
-/* Listen pulses (visible in listening state) */
-.orb-listen-pulses {
+/* ── Shadow (exact same per-state animation as original) ─────────────────────*/
+.orb-shadow {
   position: absolute;
-  inset: -20px;
+  width: 230px;
+  height: 65px;
+  bottom: 20px;
+  border-radius: 50%;
+  filter: blur(24px);
+  opacity: 0.4;
+  pointer-events: none;
+  transition: background 0.6s ease, opacity 0.6s ease, width 0.4s ease, height 0.4s ease, filter 0.4s ease;
+}
+.is-idle .orb-shadow {
+  background: var(--violet-400, #a48afb);
+  width: 265px; height: 75px; opacity: 0.55; filter: blur(30px);
+  animation: shadowPulse 3s ease-in-out infinite;
+}
+.is-listening .orb-shadow {
+  background: var(--violet-300, #c3b5fd);
+  opacity: 0.5;
+  animation: shadowPulse 3s ease-in-out infinite;
+}
+.is-speaking .orb-shadow {
+  background: var(--purple-400, #9b8afb);
+  opacity: 0.5;
+  animation: shadowPulse 2.4s ease-in-out infinite;
+}
+.is-connecting .orb-shadow {
+  background: var(--violet-400, #a48afb);
+  opacity: 0.5;
+  animation: shadowPulse 2.2s ease-in-out infinite;
+}
+.is-success .orb-shadow {
+  background: var(--violet-300, #c3b5fd);
+  width: 265px; height: 75px; opacity: 0.55; filter: blur(32px);
+  animation: shadowPulse 3s ease-in-out infinite;
+}
+
+/* ── Rings (exact same as original) ─────────────────────────────────────────*/
+.orb-ring {
+  position: absolute;
+  width: 270px;
+  height: 270px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  pointer-events: none;
+  opacity: 0;
+}
+.is-idle .orb-ring {
+  border-color: rgba(164, 138, 251, 0.7);
+  animation: breatheRing 2.2s ease-in-out infinite;
+}
+.is-listening .orb-ring {
+  border-color: rgba(164, 138, 251, 0.65);
+  animation: expandRing 3.4s ease-out infinite;
+}
+.is-speaking .orb-ring {
+  border-color: rgba(122, 90, 248, 0.70);
+  animation: expandRing 2.6s ease-out infinite;
+}
+.is-connecting .orb-ring {
+  border-color: rgba(164, 138, 251, 0.65);
+  animation: expandRing 2.2s ease-out infinite;
+}
+.is-success .orb-ring {
+  border-color: rgba(195, 181, 253, 0.75);
+  animation: breatheRing 2s ease-in-out infinite;
+}
+
+/* ── Glow (exact same per-state radial as original) ─────────────────────────*/
+.orb-glow {
+  position: absolute;
+  width: 320px;
+  height: 320px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 0.6s ease, background 0.6s ease;
+  opacity: 0;
+  transform: scale(0.5);
+}
+.is-idle .orb-glow {
+  background: radial-gradient(circle, rgba(122, 90, 248, 0.18) 0%, rgba(122, 90, 248, 0.06) 45%, transparent 70%);
+  opacity: 1; transform: scale(1);
+}
+.is-idle .orb-stage:hover .orb-glow {
+  background: radial-gradient(circle, rgba(122, 90, 248, 0.30) 0%, rgba(122, 90, 248, 0.12) 45%, transparent 70%);
+  transform: scale(1.05);
+}
+.is-listening .orb-glow {
+  background: radial-gradient(circle, rgba(155, 138, 251, 0.16) 0%, rgba(155, 138, 251, 0.05) 45%, transparent 70%);
+  opacity: 1; transform: scale(1);
+}
+.is-speaking .orb-glow {
+  background: radial-gradient(circle, rgba(105, 56, 239, 0.24) 0%, rgba(105, 56, 239, 0.08) 45%, transparent 70%);
+  opacity: 1; transform: scale(1);
+}
+.is-connecting .orb-glow {
+  background: radial-gradient(circle, rgba(122, 90, 248, 0.20) 0%, transparent 65%);
+  opacity: 1; transform: scale(1);
+  animation: glowPulse 2.4s ease-in-out infinite;
+}
+.is-success .orb-glow {
+  background: radial-gradient(circle, rgba(155, 138, 251, 0.28) 0%, rgba(155, 138, 251, 0.10) 45%, transparent 70%);
+  opacity: 1; transform: scale(1.1);
+}
+
+/* ── Try Me badge (exact same as original) ───────────────────────────────────*/
+.try-me-badge {
+  position: absolute;
+  top: auto;
+  bottom: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: #ffffff;
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(122, 90, 248, 0.25);
+  border-radius: 100px;
+  box-shadow: 0 6px 30px rgba(122, 90, 248, 0.55), 0 2px 6px rgba(0, 0, 0, 0.08);
+  animation: floatBadge 4s ease-in-out infinite;
+  transition: opacity 0.4s ease, box-shadow 0.3s ease, transform 0.3s ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.try-me-badge.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(-8px);
+}
+.try-me-text {
+  font-size: var(--hr-font-size-sm, 13px);
+  font-weight: var(--hr-font-weight-semibold, 600);
+  color: var(--purple-600, #6938ef);
+  letter-spacing: 0.01em;
+}
+.try-me-icon { color: var(--purple-600, #6938ef); }
+
+.orb-stage:hover .try-me-badge {
+  animation: floatBadgeHover 0.65s ease-in-out infinite !important;
+  box-shadow: 0 8px 36px rgba(122, 90, 248, 0.65), 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+/* ── Overlay (same dimensions as original) ───────────────────────────────────*/
+.orb-overlay {
+  position: absolute;
+  width: 255px;
+  height: 255px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  overflow: hidden;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* ── Hover zone ──────────────────────────────────────────────────────────────*/
+.orb-hover-zone {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 285px; height: 285px;
+  margin-left: -142px; margin-top: -142px;
+  border-radius: 50%;
+  z-index: 4;
+  pointer-events: auto;
+}
+
+/* ── Center icon: glassmorphism (identical to original) ──────────────────────*/
+.orb-icon {
+  position: absolute;
+  z-index: 5;
+  width: 80px; height: 80px;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff;
+  border-radius: 50%;
+  background: rgba(62, 28, 150, 0.42);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: background 0.4s ease, border-color 0.4s ease;
+}
+.orb-stage:hover .orb-icon {
+  background: rgba(62, 28, 150, 0.52);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.orb-icon__mic, .orb-icon__wave {
+  position: absolute;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.orb-icon__wave { opacity: 0; transform: scale(0.7); }
+
+.is-listening .orb-icon__mic  { opacity: 0; transform: scale(0.7); }
+.is-listening .orb-icon__wave { opacity: 1; transform: scale(1); }
+.is-speaking  .orb-icon       { opacity: 0; pointer-events: none; }
+.is-connecting .orb-icon__mic {
+  opacity: 0.5;
+  animation: connectingMicPulse 1.5s ease-in-out infinite;
+}
+.is-success .orb-icon__mic,
+.is-success .orb-icon__wave { opacity: 0; transform: scale(0.5); pointer-events: none; }
+
+/* ── Listen pulses (identical to original) ───────────────────────────────────*/
+.orb-listen-pulses {
+  position: absolute;
+  inset: 0; z-index: 4;
+  pointer-events: none;
   opacity: 0;
   transition: opacity 0.4s ease;
 }
@@ -451,133 +640,242 @@ watch(() => props.state, (s) => {
 
 .orb-listen-ring {
   position: absolute;
+  top: 50%; left: 50%;
+  width: 40px; height: 40px;
+  margin: -20px 0 0 -20px;
   border-radius: 50%;
-  border: 2px solid rgba(149, 101, 255, 0.5);
-  animation: listenPulse 2s ease-out infinite;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  animation: listenRipple 2.8s ease-out infinite;
   opacity: 0;
 }
-.orb-listen-ring:nth-child(1) { inset: 25%; }
-.orb-listen-ring:nth-child(2) { inset: 15%; }
-.orb-listen-ring:nth-child(3) { inset: 5%; }
-.orb-listen-ring:nth-child(4) { inset: -5%; }
 
-@keyframes listenPulse {
-  0%   { opacity: 0.8; transform: scale(1); }
-  100% { opacity: 0;   transform: scale(1.3); }
-}
-
-/* Speaking bars (visible in speaking state) */
+/* ── Speaking bars (identical to original) ───────────────────────────────────*/
 .orb-bars {
   position: absolute;
-  bottom: 22%;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: 50%; left: 50%;
+  transform: translate(-50%, 50%);
   display: flex;
-  align-items: flex-end;
-  gap: 3px;
+  gap: 4px;
+  align-items: center;
+  height: 80px;
+  z-index: 4;
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
 }
 .is-speaking .orb-bars { opacity: 1; }
 
 .orb-bar {
-  width: 3px;
-  height: 6px;
-  border-radius: 2px;
-  background: rgba(220, 200, 255, 0.9);
-  animation: barBounce var(--bar-dur, 0.75s) ease-in-out infinite alternate;
+  width: 6px; height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.9);
+  animation: freqBounce var(--bar-dur) ease-in-out infinite alternate;
+  animation-play-state: paused;
+  transition: box-shadow 0.6s ease;
+}
+.is-speaking .orb-bar {
+  animation-play-state: running;
+  box-shadow: 0 0 12px rgba(122, 90, 248, 0.8), 0 0 4px rgba(255, 255, 255, 0.4);
 }
 
-@keyframes barBounce {
-  0%   { height: 4px; }
-  100% { height: var(--bar-max, 20px); }
-}
-
-/* Success icon */
+/* ── Success icon (identical to original) ────────────────────────────────────*/
 .orb-success-icon {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 0.5s ease;
-  color: rgba(220, 200, 255, 0.95);
-}
-.is-success .orb-success-icon { opacity: 1; }
-
-/* ── Hover zone ────────────────────────────────────────────────────────────── */
-.orb-hover-zone {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
   z-index: 5;
-}
-
-/* ── Center icon ───────────────────────────────────────────────────────────── */
-.orb-icon {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 6;
-  color: rgba(220, 200, 255, 0.85);
+  color: #fff;
+  opacity: 0; transform: scale(0.5);
+  transition: opacity 0.4s ease, transform 0.4s ease;
   pointer-events: none;
-  transition: opacity 0.3s ease;
 }
-.is-success .orb-icon { opacity: 0; }
+.is-success .orb-success-icon { opacity: 1; transform: scale(1); }
 
-/* Mic: visible in idle */
-.orb-icon__mic  { display: block; transition: opacity 0.3s ease; }
-.orb-icon__wave { display: none;  transition: opacity 0.3s ease; }
-
-.is-connecting .orb-icon__mic,
-.is-listening  .orb-icon__mic,
-.is-speaking   .orb-icon__mic { display: none; }
-.is-connecting .orb-icon__wave,
-.is-listening  .orb-icon__wave,
-.is-speaking   .orb-icon__wave { display: block; }
-
-/* ── Status pill / hint text ───────────────────────────────────────────────── */
+/* ── Hint pill (exact same shimmer pill as original) ─────────────────────────*/
 .orb-hint-inner {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 4px;
-  min-height: 22px;
-  margin: 0;
-  font-size: 13px;
-  font-weight: 500;
-  color: rgba(196, 176, 255, 0.9);
+  position: absolute;
+  top: calc(50% + 60px);
+  left: 50%;
+  transform: translateX(-50%);
   text-align: center;
+  font-size: var(--hr-font-size-xl, 15px);
+  font-weight: var(--hr-font-weight-semibold, 600);
+  font-style: italic;
+  letter-spacing: 0.06em;
+  margin: 0;
+  pointer-events: none;
+  z-index: 5;
+  min-height: 1.4em;
+  white-space: nowrap;
+  color: #fff;
+  padding: 8px 24px;
+  background: linear-gradient(135deg, var(--purple-700, #5925dc) 0%, var(--purple-600, #6938ef) 40%, var(--purple-900, #3e1c96) 70%, var(--purple-700, #5925dc) 100%);
+  background-size: 200% 100%;
+  animation: hintGradientShift 3s ease-in-out infinite;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow:
+    0 0 16px rgba(89, 37, 220, 0.6),
+    0 0 40px rgba(62, 28, 150, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
   opacity: 0;
   transition: opacity 0.5s ease;
 }
 .orb-hint-inner.hint-visible { opacity: 1; }
 
-.hint-word {
+/* Shimmer border sweep */
+.orb-hint-inner::before {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 24px;
+  padding: 1.5px;
+  background: linear-gradient(90deg,
+    rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.6) 25%,
+    rgba(189,180,254,0.9) 50%, rgba(255,255,255,0.6) 75%,
+    rgba(255,255,255,0.1) 100%);
+  background-size: 300% 100%;
+  animation: shimmerBorder 2.4s linear infinite;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Shimmer light sweep */
+.orb-hint-inner::after {
+  content: '';
+  position: absolute;
+  top: 0; left: -100%;
+  width: 60%; height: 100%;
+  background: linear-gradient(105deg,
+    transparent 20%, rgba(255,255,255,0.08) 35%,
+    rgba(255,255,255,0.35) 50%, rgba(255,255,255,0.08) 65%,
+    transparent 80%);
+  animation: shimmerSweep 2.8s ease-in-out infinite;
+  pointer-events: none;
+  border-radius: 24px;
+}
+
+/* Post-call layout */
+.orb-hint-inner.orb-hint-postcall {
+  font-size: var(--hr-font-size-xs, 11px);
+  font-weight: var(--hr-font-weight-medium, 500);
   font-style: normal;
-  opacity: 0;
-  transform: translateY(4px);
-  animation: hintWordIn 0.35s ease forwards;
+  letter-spacing: 0.12em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  white-space: normal;
+  animation: hintLineFadeIn 0.35s ease-out forwards;
+}
+.orb-hint-inner.orb-hint-postcall .hint-line   { display: block; }
+.orb-hint-inner.orb-hint-postcall .hint-line-1 { font-size: 1em; letter-spacing: 0.14em; opacity: 0.92; }
+.orb-hint-inner.orb-hint-postcall .hint-line-2 { margin-top: 6px; font-size: 1.18em; font-weight: var(--hr-font-weight-bold, 700); letter-spacing: 0.06em; text-transform: none; }
+
+/* Word-by-word animation */
+.hint-word {
+  display: inline;
+  color: rgba(255,255,255,0);
+  transform: translateY(6px);
+  animation: hintWordIn 0.5s ease-out forwards;
   animation-delay: var(--word-delay, 0s);
+  animation-fill-mode: both;
+}
+.orb-hint-inner.hint-visible.hint--idle .hint-word        { animation-name: hintWordInIdle; }
+.orb-hint-inner.hint-visible.hint--listening .hint-word,
+.orb-hint-inner.hint-visible.hint--speaking .hint-word,
+.orb-hint-inner.hint-visible.hint--connecting .hint-word  { animation-name: hintWordInActive; }
+.orb-hint-inner.hint-visible.hint--success .hint-word     { animation-name: hintWordInActive; }
+.orb-hint-inner.hint-visible.hint--idle {
+  animation: hintLineFadeIn 0.6s ease-out forwards, hintPulseGlow 2.5s ease-in-out infinite;
 }
 
+/* Hide active hints when statusPill = 'idle-only' */
+.voice-orb-lottie--hide-active-hint.is-listening .orb-hint-inner,
+.voice-orb-lottie--hide-active-hint.is-speaking  .orb-hint-inner,
+.voice-orb-lottie--hide-active-hint.is-connecting .orb-hint-inner {
+  opacity: 0 !important; pointer-events: none; visibility: hidden;
+}
+
+/* ── Idle hover: shadow boost ────────────────────────────────────────────────*/
+.is-idle .orb-stage:hover .orb-shadow {
+  background: var(--violet-300, #c3b5fd);
+  width: 285px; height: 80px; opacity: 0.65; filter: blur(36px);
+  animation: shadowPulse 1.8s ease-in-out infinite !important;
+}
+
+/* ═══ Keyframes (identical to original) ══════════════════════════════════════*/
+@keyframes glowPulse {
+  0%, 100% { opacity: 0.8; transform: scale(1); }
+  50%       { opacity: 1;   transform: scale(1.08); }
+}
+@keyframes shadowPulse {
+  0%, 100% { transform: scale(1);   opacity: 0.3; }
+  50%       { transform: scale(1.1); opacity: 0.45; }
+}
+@keyframes breatheRing {
+  0%, 100% { transform: scale(1);   opacity: 0.3; }
+  50%       { transform: scale(1.1); opacity: 0.6; }
+}
+@keyframes expandRing {
+  0%   { transform: scale(0.8); opacity: 0.6; }
+  100% { transform: scale(2.0); opacity: 0; }
+}
+@keyframes freqBounce {
+  0%   { height: 8px; }
+  100% { height: var(--bar-max); }
+}
+@keyframes listenRipple {
+  0%   { width: 40px;  height: 40px;  margin: -20px 0 0 -20px;   opacity: 0.6; border-color: rgba(164,138,251,0.7); }
+  100% { width: 220px; height: 220px; margin: -110px 0 0 -110px; opacity: 0;   border-color: rgba(164,138,251,0.05); }
+}
+@keyframes floatBadge {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50%       { transform: translateX(-50%) translateY(6px); }
+}
+@keyframes floatBadgeHover {
+  0%, 100% { transform: translateX(-50%) translateY(0)  scale(1.05); }
+  50%       { transform: translateX(-50%) translateY(8px) scale(1.07); }
+}
+@keyframes connectingMicPulse {
+  0%, 100% { opacity: 0.5; transform: scale(1); }
+  50%       { opacity: 0.8; transform: scale(1.1); }
+}
+@keyframes hintWordInIdle {
+  from { color: rgba(255,255,255,0); transform: translateY(6px); }
+  to   { color: rgba(255,255,255,0.88); transform: translateY(0); }
+}
+@keyframes hintWordInActive {
+  from { color: rgba(255,255,255,0); transform: translateY(4px); }
+  to   { color: rgba(255,255,255,0.95); transform: translateY(0); }
+}
 @keyframes hintWordIn {
-  to { opacity: 1; transform: translateY(0); }
+  from { color: rgba(255,255,255,0); transform: translateY(6px); }
+  to   { color: inherit; transform: translateY(0); }
 }
-
-.orb-hint-postcall {
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
+@keyframes hintLineFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
-.hint-line { font-style: normal; font-size: 13px; }
-.hint-line-2 { font-weight: 600; color: rgba(196, 176, 255, 1); }
-
-/* Hide active hint when statusPill = 'idle-only' */
-.voice-orb-lottie--hide-active-hint .hint--connecting,
-.voice-orb-lottie--hide-active-hint .hint--listening,
-.voice-orb-lottie--hide-active-hint .hint--speaking,
-.voice-orb-lottie--hide-active-hint .hint--success { opacity: 0 !important; }
+@keyframes shimmerSweep {
+  0%        { left: -100%; }
+  60%, 100% { left: 120%; }
+}
+@keyframes shimmerBorder {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes hintGradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50%       { background-position: 100% 50%; }
+}
+@keyframes hintPulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 16px rgba(89,37,220,0.6), 0 0 40px rgba(62,28,150,0.35), inset 0 1px 0 rgba(255,255,255,0.15);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(89,37,220,0.8), 0 0 56px rgba(62,28,150,0.5), 0 0 80px rgba(89,37,220,0.25), inset 0 1px 0 rgba(255,255,255,0.2);
+  }
+}
 </style>

@@ -1,0 +1,75 @@
+@import url('https://rsms.me/inter/inter.css');
+
+:root {
+  /* ── Font family ───────────────────────────────────────────── */
+  --hr-font-family-base: "Inter var", -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* ── Font sizes ────────────────────────────────────────────── */
+  --hr-font-size-display-lg: 48px;
+  --hr-font-size-display-md: 36px;
+  --hr-font-size-display-sm: 30px;
+  --hr-font-size-display-xs: 24px;
+  --hr-font-size-4xl: 20px;
+  --hr-font-size-3xl: 18px;
+  --hr-font-size-2xl: 16px;
+  --hr-font-size-xl:  15px;
+  --hr-font-size-lg:  14px;
+  --hr-font-size-md:  13px;
+  --hr-font-size-sm:  12px;
+  --hr-font-size-xs:  11px;
+  --hr-font-size-2xs: 10px;
+  --hr-font-size-3xs:  9px;
+  --hr-font-size-4xs:  8px;
+
+  /* ── Font weights ──────────────────────────────────────────── */
+  --hr-font-weight-regular:  400;
+  --hr-font-weight-medium:   500;
+  --hr-font-weight-semibold: 600;
+  --hr-font-weight-bold:     700;
+
+  /* ── Purple scale ──────────────────────────────────────────── */
+  --purple-25:  #fafaff;
+  --purple-50:  #f4f3ff;
+  --purple-100: #ebe9fe;
+  --purple-200: #d9d6fe;
+  --purple-300: #bdb4fe;
+  --purple-400: #9b8afb;
+  --purple-500: #7a5af8;
+  --purple-600: #6938ef;
+  --purple-700: #5925dc;
+  --purple-800: #4a1fb8;
+  --purple-900: #3e1c96;
+
+  /* ── Violet scale ──────────────────────────────────────────── */
+  --violet-25:  #fbfaff;
+  --violet-50:  #f5f3ff;
+  --violet-100: #ece9fe;
+  --violet-200: #ddd6fe;
+  --violet-300: #c3b5fd;
+  --violet-400: #a48afb;
+  --violet-500: #875bf7;
+  --violet-600: #7839ee;
+  --violet-700: #6927da;
+  --violet-800: #5720b7;
+  --violet-900: #491c96;
+
+  /* ── Gray scale ────────────────────────────────────────────── */
+  --gray-25:  #fcfcfd;
+  --gray-50:  #f9fafb;
+  --gray-100: #f2f4f7;
+  --gray-200: #eaecf0;
+  --gray-300: #d0d5dd;
+  --gray-400: #98a2b3;
+  --gray-500: #667085;
+  --gray-600: #475467;
+  --gray-700: #344054;
+  --gray-800: #1d2939;
+  --gray-900: #101828;
+}
+
+*, *::before, *::after {
+  font-family: var(--hr-font-family-base);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
