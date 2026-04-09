@@ -401,10 +401,10 @@ watch(() => props.state, (s, prev) => {
 
 /* State-specific filters — calibrated to keep the orb clearly purple in every state */
 .is-idle       .orb-lottie { filter: brightness(0.92) saturate(1.15); }
-.is-connecting .orb-lottie { filter: brightness(1.25) saturate(1.50) hue-rotate(8deg); }
+.is-connecting .orb-lottie { filter: brightness(1.10) saturate(1.30) hue-rotate(-5deg); }
 .is-listening  .orb-lottie { filter: brightness(1.10) saturate(1.30) hue-rotate(-5deg); }
-.is-speaking   .orb-lottie { filter: brightness(1.20) saturate(1.55) hue-rotate(15deg); }
-.is-success    .orb-lottie { filter: brightness(1.20) saturate(1.25) hue-rotate(-8deg); }
+.is-speaking   .orb-lottie { filter: brightness(1.20) saturate(1.55) hue-rotate(-5deg); }
+.is-success    .orb-lottie { filter: brightness(1.20) saturate(1.25) hue-rotate(-5deg); }
 
 /* Hover brightness boost (original: brightness(1.25) drop-shadow on canvas hover) */
 .is-idle .orb-stage:hover .orb-lottie {

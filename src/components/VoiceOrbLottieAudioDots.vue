@@ -400,9 +400,9 @@ watch(() => props.state, (s, prev) => {
    Source colors in the JSON are now all in the purple palette (recolored at
    the asset level). Filters only need to tune brightness/saturation per state. */
 .is-idle       .orb-lottie { filter: brightness(0.90) saturate(1.10); }
-.is-connecting .orb-lottie { filter: brightness(1.25) saturate(1.50) hue-rotate(8deg); }
+.is-connecting .orb-lottie { filter: brightness(1.10) saturate(1.30) hue-rotate(-5deg); }
 .is-listening  .orb-lottie { filter: brightness(1.10) saturate(1.30) hue-rotate(-5deg); }
-.is-speaking   .orb-lottie { filter: brightness(1.20) saturate(1.55) hue-rotate(12deg); }
+.is-speaking   .orb-lottie { filter: brightness(1.20) saturate(1.55) hue-rotate(-5deg); }
 .is-success    .orb-lottie { filter: brightness(1.20) saturate(1.20) hue-rotate(-8deg); }
 
 /* Hover boost */
@@ -469,23 +469,23 @@ watch(() => props.state, (s, prev) => {
   opacity: 0;
 }
 .is-idle .orb-ring {
-  border-color: rgba(164, 138, 251, 0.7);
+  border-color: rgba(122, 90, 248, 0.65);
   animation: breatheRing 2.2s ease-in-out infinite;
 }
 .is-listening .orb-ring {
-  border-color: rgba(164, 138, 251, 0.65);
+  border-color: rgba(105, 56, 239, 0.65);
   animation: expandRing 3.4s ease-out infinite;
 }
 .is-speaking .orb-ring {
-  border-color: rgba(122, 90, 248, 0.70);
+  border-color: rgba(105, 56, 239, 0.70);
   animation: expandRing 2.6s ease-out infinite;
 }
 .is-connecting .orb-ring {
-  border-color: rgba(164, 138, 251, 0.65);
+  border-color: rgba(105, 56, 239, 0.65);
   animation: expandRing 2.2s ease-out infinite;
 }
 .is-success .orb-ring {
-  border-color: rgba(195, 181, 253, 0.75);
+  border-color: rgba(155, 138, 251, 0.70);
   animation: breatheRing 2s ease-in-out infinite;
 }
 
@@ -824,8 +824,8 @@ watch(() => props.state, (s, prev) => {
   100% { height: var(--bar-max); }
 }
 @keyframes listenRipple {
-  0%   { width: 40px;  height: 40px;  margin: -20px 0 0 -20px;   opacity: 0.6; border-color: rgba(164,138,251,0.7); }
-  100% { width: 220px; height: 220px; margin: -110px 0 0 -110px; opacity: 0;   border-color: rgba(164,138,251,0.05); }
+  0%   { width: 40px;  height: 40px;  margin: -20px 0 0 -20px;   opacity: 0.6; border-color: rgba(122,90,248,0.7); }
+  100% { width: 220px; height: 220px; margin: -110px 0 0 -110px; opacity: 0;   border-color: rgba(122,90,248,0.05); }
 }
 @keyframes floatBadge {
   0%, 100% { transform: translateX(-50%) translateY(0); }

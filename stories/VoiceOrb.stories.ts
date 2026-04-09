@@ -80,7 +80,7 @@ export const AllStates: Story = {
     components: { VoiceOrb },
     setup() { return { states: ORB_STATES } },
     template: `
-      <div style="display:flex;flex-wrap:wrap;gap:0;justify-content:center;padding:32px;background:#0d0a1a;border-radius:16px;">
+      <div style="display:flex;flex-wrap:wrap;gap:0;justify-content:center;padding:32px;">
         <div v-for="state in states" :key="state" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#7c5cbf;">{{ state }}</span>
           <VoiceOrb business-name="Mitul's Escape" :state="state" />
@@ -120,7 +120,7 @@ export const Interactive: Story = {
       return { currentState, advance }
     },
     template: `
-      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:48px 32px;background:#0d0a1a;border-radius:16px;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:32px;">
         <p style="margin:0;font-size:11px;font-weight:700;color:#7c5cbf;text-transform:uppercase;letter-spacing:0.1em;">Click the orb to start</p>
         <VoiceOrb business-name="Mitul's Escape" :state="currentState" @interaction="advance" />
         <p style="margin:0;font-size:12px;color:#4a3870;">State: <strong style="color:#c4b0ff;">{{ currentState }}</strong></p>
